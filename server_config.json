@@ -1,0 +1,15 @@
+{
+    "logging": {
+        "level": "info",
+        "file": true,
+        "console": true,
+        "file_path": "logs/server.log"
+    },
+    "exchange_endpoints": {
+        "spot_market_info_uri": "https://api.backpack.exchange/api/v1/markets",
+        "ws_uri": "wss://ws.backpack.exchange"
+    },
+    "filter_file": "filter.json",
+    "request_interval_sec": 60,
+    "filter_interval_sec": 60
+}

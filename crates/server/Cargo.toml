@@ -5,3 +5,9 @@ edition = "2024"
 
 [dependencies]
 backpack-common = { path = "../common"}
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+thiserror.workspace = true
+log.workspace = true
+fern.workspace = true
