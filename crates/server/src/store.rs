@@ -6,33 +6,47 @@ pub(crate) struct MarketStore {
 }
 
 impl MarketStore {
+    // Create an empty market store.
     pub(crate) fn new() -> Self {
         Self {
             markets: HashMap::new(),
         }
     }
 
+    // Insert a market into the store.
+    // If the symbol already exists, the previous market is returned.
     pub(crate) fn insert(&mut self, market: Market) -> Option<Market> {
         let symbol = market.symbol().to_string();
 
         self.markets.insert(symbol, market)
     }
 
+    // Retrieve a market using its symbol.
     pub(crate) fn get(&self, symbol: &str) -> Option<&Market> {
         self.markets.get(symbol)
     }
 
+    // Remove a market using its symbol.
     pub(crate) fn remove(&mut self, symbol: &str) -> Option<Market> {
         self.markets.remove(symbol)
     }
 
+    // Return the number of markets in the store.
     pub(crate) fn len(&self) -> usize {
         self.markets.len()
     }
 
+    // Check whether the store is empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.markets.is_empty()
     }
+
+    // Return an owned list of all market symbols.
+    pub(crate) fn symbols(&self) -> Vec<String> {
+        self.markets.keys().cloned().collect()
+    }
+
+    // Replace all existing markets with the supplied markets.
     pub(crate) fn replace_all(&mut self, markets: Vec<Market>) {
         let mut updated_markets = HashMap::with_capacity(markets.len());
 
@@ -44,6 +58,7 @@ impl MarketStore {
         self.markets = updated_markets;
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,6 +131,7 @@ mod tests {
         assert_eq!(store.len(), 1);
         assert_eq!(store.get("SOL_USDC").unwrap().order_book_state(), "Closed");
     }
+
     #[test]
     fn replace_all_removes_old_markets() {
         let mut store = MarketStore::new();
@@ -132,5 +148,23 @@ mod tests {
         assert!(store.get("SOL_USDC").is_some());
         assert!(store.get("ETH_USDC").is_some());
         assert!(store.get("BTC_USDC").is_none());
+    }
+
+    #[test]
+    fn symbols_returns_all_market_symbols() {
+        let mut store = MarketStore::new();
+
+        store.insert(create_market("SOL_USDC"));
+        store.insert(create_market("ETH_USDC"));
+
+        let mut symbols = store.symbols();
+
+        // HashMap does not guarantee key ordering.
+        symbols.sort();
+
+        assert_eq!(
+            symbols,
+            vec!["ETH_USDC".to_string(), "SOL_USDC".to_string()]
+        );
     }
 }
