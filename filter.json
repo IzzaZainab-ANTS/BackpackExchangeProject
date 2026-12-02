@@ -1,0 +1,20 @@
+{
+    "orderbook_enabled": true,
+    "query": [
+        {
+            "id": 1,
+            "query_type": "WHITELIST",
+            "instruments": [
+                "SOL_USDC",
+                "ETH_USDC"
+            ]
+        },
+        {
+            "id": 2,
+            "query_type": "BLACKLIST",
+            "instruments": [
+                "BTC_USDC"
+            ]
+        }
+    ]
+}
