@@ -13,3 +13,7 @@ thiserror = "2"
 ureq = "3"
 log = "0.4"
 fern = "0.7"
+zmq = "0.10"
+crossbeam-channel = "0.5"
+tungstenite = { version = "0.26", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+ctrlc = "3.4"

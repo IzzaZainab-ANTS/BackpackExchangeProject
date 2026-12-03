@@ -7,6 +7,8 @@ pub(crate) struct ServerConfig {
     pub(crate) filter_file: String,
     pub(crate) request_interval_sec: u64,
     pub(crate) filter_interval_sec: u64,
+    pub(crate) router_bind_endpoint: String,
+    pub(crate) pub_bind_endpoint: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -92,6 +94,23 @@ impl ServerConfig {
                 reason: "must not be empty when file logging is enabled".to_string(),
             });
         }
+
+        if self.router_bind_endpoint.trim().is_empty() {
+            return Err(ConfigError::InvalidValue {
+                path: path.to_path_buf(),
+                field: "router_bind_endpoint",
+                reason: "must not be empty".to_string(),
+            });
+        }
+
+        if self.pub_bind_endpoint.trim().is_empty() {
+            return Err(ConfigError::InvalidValue {
+                path: path.to_path_buf(),
+                field: "pub_bind_endpoint",
+                reason: "must not be empty".to_string(),
+            });
+        }
+
         Ok(())
     }
 }
@@ -179,7 +198,9 @@ mod tests {
             },
             "filter_file": "filter.json",
             "request_interval_sec": 60,
-            "filter_interval_sec": 30
+            "filter_interval_sec": 30,
+            "router_bind_endpoint": "tcp://*:5555",
+            "pub_bind_endpoint": "tcp://*:5556"
         }
         "#;
 
@@ -235,7 +256,9 @@ mod tests {
         },
         "filter_file": "filter.json",
         "request_interval_sec": 0,
-        "filter_interval_sec": 60
+        "filter_interval_sec": 60,
+        "router_bind_endpoint": "tcp://*:5555",
+        "pub_bind_endpoint": "tcp://*:5556"
     }
     "#;
 
@@ -269,7 +292,9 @@ mod tests {
         },
         "filter_file": "filter.json",
         "request_interval_sec": 60,
-        "filter_interval_sec": 60
+        "filter_interval_sec": 60,
+        "router_bind_endpoint": "tcp://*:5555",
+        "pub_bind_endpoint": "tcp://*:5556"
     }
     "#;
 
@@ -303,7 +328,9 @@ mod tests {
         },
         "filter_file": "filter.json",
         "request_interval_sec": 60,
-        "filter_interval_sec": 60
+        "filter_interval_sec": 60,
+        "router_bind_endpoint": "tcp://*:5555",
+        "pub_bind_endpoint": "tcp://*:5556"
     }
     "#;
 
@@ -337,7 +364,9 @@ mod tests {
         },
         "filter_file": "filter.json",
         "request_interval_sec": 60,
-        "filter_interval_sec": 60
+        "filter_interval_sec": 60,
+        "router_bind_endpoint": "tcp://*:5555",
+        "pub_bind_endpoint": "tcp://*:5556"
     }
     "#;
 
@@ -371,7 +400,9 @@ mod tests {
         },
         "filter_file": "filter.json",
         "request_interval_sec": 60,
-        "filter_interval_sec": 60
+        "filter_interval_sec": 60,
+        "router_bind_endpoint": "tcp://*:5555",
+        "pub_bind_endpoint": "tcp://*:5556"
     }
     "#;
 

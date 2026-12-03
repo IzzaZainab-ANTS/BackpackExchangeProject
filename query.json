@@ -1,0 +1,32 @@
+{
+  "query": [
+    {
+      "id": 1,
+      "query_type": "GET",
+      "instrument_name": "SOL_USDC"
+    },
+    {
+      "id": 2,
+      "query_type": "UPDATE",
+      "instrument_name": "ETH_USDC",
+      "data": {
+        "orderBookState": "PostOnly"
+      }
+    },
+    {
+      "id": 3,
+      "query_type": "DELETE",
+      "instrument_name": "BTC_USDC"
+    },
+    {
+      "id": 4,
+      "query_type": "SUBSCRIBE",
+      "instrument_name": "SOL_USDC"
+    },
+    {
+      "id": 5,
+      "query_type": "UNSUBSCRIBE",
+      "instrument_name": "SOL_USDC"
+    }
+  ]
+}

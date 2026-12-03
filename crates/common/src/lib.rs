@@ -1,3 +1,11 @@
+mod messages;
+
+pub use messages::{
+    BookUpdate, ClientRequest, ClientResponse, ClientTopicParts, MarketUpdate, ProtocolError,
+    QueryFile, QueryType, ResponseStatus, parse_client_request,
+};
+
+use messages::MarketUpdate as MarketUpdatePatch;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,6 +89,25 @@ impl Market {
     pub fn set_step_size(&mut self, value: String) {
         self.step_size = value;
     }
+
+    /// Apply a partial UPDATE patch. Does not modify `symbol`.
+    pub fn apply_update(&mut self, update: &MarketUpdatePatch) {
+        if let Some(value) = &update.order_book_state {
+            self.set_order_book_state(value.clone());
+        }
+        if let Some(value) = &update.quote_symbol {
+            self.set_quote_symbol(value.clone());
+        }
+        if let Some(value) = &update.tick_size {
+            self.set_tick_size(value.clone());
+        }
+        if let Some(value) = &update.min_quantity {
+            self.set_min_quantity(value.clone());
+        }
+        if let Some(value) = &update.step_size {
+            self.set_step_size(value.clone());
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -147,5 +174,20 @@ mod tests {
 
         assert_eq!(market.symbol(), "SOL_USDC");
         assert_eq!(market.quote_symbol(), "USDC");
+    }
+
+    #[test]
+    fn test_market_apply_update_preserves_unpatched_fields() {
+        let mut market = create_market();
+        let patch = MarketUpdate {
+            order_book_state: Some("PostOnly".to_string()),
+            ..MarketUpdate::default()
+        };
+
+        market.apply_update(&patch);
+
+        assert_eq!(market.symbol(), "SOL_USDC");
+        assert_eq!(market.order_book_state(), "PostOnly");
+        assert_eq!(market.tick_size(), "0.01");
     }
 }

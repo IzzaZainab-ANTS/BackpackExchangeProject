@@ -1,0 +1,9 @@
+{
+  "query": [
+    {
+      "id": 1,
+      "query_type": "SUBSCRIBE",
+      "instrument_name": "SOL_USDC"
+    }
+  ]
+}
