@@ -11,3 +11,7 @@ ureq.workspace = true
 thiserror.workspace = true
 log.workspace = true
 fern.workspace = true
+zmq.workspace = true
+crossbeam-channel.workspace = true
+tungstenite.workspace = true
+ctrlc.workspace = true

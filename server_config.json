@@ -11,5 +11,7 @@
     },
     "filter_file": "filter.json",
     "request_interval_sec": 60,
-    "filter_interval_sec": 60
+    "filter_interval_sec": 60,
+    "router_bind_endpoint": "tcp://*:5555",
+    "pub_bind_endpoint": "tcp://*:5556"
 }

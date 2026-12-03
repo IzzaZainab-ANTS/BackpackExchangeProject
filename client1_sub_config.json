@@ -1,0 +1,15 @@
+{
+  "logging": {
+    "level": "info",
+    "file": true,
+    "console": true,
+    "file_path": "logs/client1-subscription.log"
+  },
+  "dealer_connect_endpoint": "tcp://127.0.0.1:5555",
+  "sub_connect_endpoint": "tcp://127.0.0.1:5556",
+  "query_file": "query_sub1.json",
+  "query_interval_sec": 2,
+  "identity": "backpack-client-1",
+  "request_timeout_ms": 3000,
+  "answers_file": "answers_sub1.json"
+}
