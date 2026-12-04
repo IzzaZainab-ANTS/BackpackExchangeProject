@@ -7,6 +7,7 @@ mod state;
 mod store;
 mod ws_worker;
 mod zmq_server;
+const READINESS_FILE: &str = "/tmp/backpack-markets-ready";
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,6 +31,15 @@ fn main() {
     }
 
     log::info!("Starting Backpack Exchange Information Handler...");
+    // Remove a stale readiness marker from a previous server run.
+    match std::fs::remove_file(READINESS_FILE) {
+        Ok(()) => log::info!("Removed previous readiness marker."),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            log::error!("Failed to remove readiness marker: {error}");
+            std::process::exit(1);
+        }
+    }
 
     let filter_engine = filter::FilterConfig::load(&config.filter_file)
         .and_then(filter::FilterEngine::new)
@@ -130,6 +140,7 @@ fn run_rest_filter_worker(
     running: Arc<AtomicBool>,
     shutdown_rx: Receiver<()>,
 ) {
+    let mut readiness_announced = false;
     let agent = rest::create_http_agent();
     let mut next_market_refresh = Instant::now();
     let mut next_filter_check = Instant::now();
@@ -180,7 +191,18 @@ fn run_rest_filter_worker(
                             },
                         );
                     }
-
+                    // Signal Docker that the initial market catalog is available.
+                    if !readiness_announced {
+                        match std::fs::write(READINESS_FILE, b"ready\n") {
+                            Ok(()) => {
+                                readiness_announced = true;
+                                log::info!("Server readiness marker created.");
+                            }
+                            Err(error) => {
+                                log::error!("Failed to create readiness marker: {error}");
+                            }
+                        }
+                    }
                     match state_for_thread.read() {
                         Ok(state) => {
                             log::info!(

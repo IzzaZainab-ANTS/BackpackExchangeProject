@@ -1,0 +1,66 @@
+services:
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    image: backpack-exchange-server:local
+    init: true
+    restart: unless-stopped
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+
+    command: ["/config/server_config.json"]
+
+    ports:
+      - "127.0.0.1:${BACKPACK_ROUTER_PORT:-5555}:5555"
+      - "127.0.0.1:${BACKPACK_PUB_PORT:-5556}:5556"
+
+    volumes:
+      - ./server_config.docker.json:/config/server_config.json:ro
+      - ./filter.json:/config/filter.json:ro
+      - ./runtime/server:/data
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    stop_grace_period: 30s
+
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/backpack-markets-ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    image: backpack-exchange-client:local
+    init: true
+    restart: unless-stopped
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+
+    working_dir: /data
+
+    command: ["/config/client_config.json"]
+
+    depends_on:
+      server:
+        condition: service_healthy
+
+    volumes:
+      - ./client_config.docker.json:/config/client_config.json:ro
+      - ./query.docker.json:/config/query.json:ro
+      - ./runtime/client:/data
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    stop_grace_period: 30s

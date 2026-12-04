@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1.7
+
+# -------------------------
+# Build stage
+# -------------------------
+FROM rust:1.93-bookworm AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    pkg-config \
+    libzmq3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+
+# Cache Cargo downloads and compiled dependencies between builds.
+RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=server-target,target=/workspace/target \
+    cargo build --locked --release -p backpack-server \
+    && mkdir -p /out \
+    && cp /workspace/target/release/backpack-server /out/
+
+# -------------------------
+# Runtime stage
+# -------------------------
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libzmq5 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data \
+    && chown 1000:1000 /data
+
+COPY --from=builder /out/backpack-server /usr/local/bin/backpack-server
+
+WORKDIR /data
+
+USER 1000:1000
+
+EXPOSE 5555 5556
+
+ENTRYPOINT ["/usr/local/bin/backpack-server"]
+CMD ["/config/server_config.json"]
