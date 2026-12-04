@@ -1,8 +1,11 @@
 /target/
 /logs/
+/runtime/
+
 # Runtime client responses
 /answers*.json
 
 # Runtime market-data snapshots
 /*.book
 /*.book.tmp
+*.book.tmp
