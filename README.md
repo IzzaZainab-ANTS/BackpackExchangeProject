@@ -1,112 +1,179 @@
 # Backpack Exchange Information Handler
 
-Rust workspace that mirrors Backpack spot market metadata locally and distributes live top-of-book (BookTicker) updates to ZeroMQ clients.
+A Rust-based application that retrieves Backpack Exchange spot market information, applies market filters, and distributes live top-of-book (BookTicker) updates to connected clients through ZeroMQ.
 
-## Crates
+## Project Structure
 
-- `crates/common` — shared protocol types (`ClientRequest`, `ClientResponse`, `BookUpdate`, topic helpers)
-- `crates/server` — REST refresh, filter reload, WebSocket BookTicker worker, ZMQ ROUTER + XPUB
-- `crates/client` — ZMQ DEALER + SUB client, query file polling, answers / book persistence
+The project is organized as a Rust workspace with three crates:
 
-## Communication architecture
+- **`backpack-common`** — shared data structures and communication protocol.
+- **`backpack-server`** — market information retrieval, filtering, WebSocket updates, and ZeroMQ communication.
+- **`backpack-client`** — sends market requests and receives and stores market data.
 
-### Control plane: ROUTER–DEALER
+## Communication Overview
 
-All five query operations use ROUTER–DEALER:
+The application uses two separate ZeroMQ communication channels:
 
-- `GET`
-- `UPDATE`
-- `DELETE`
-- `SUBSCRIBE`
-- `UNSUBSCRIBE`
+| Communication       | Server   | Client  | Purpose                                     |
+|---------------------|----------|---------|---------------------------------------------|
+| Request and control | ROUTER   | DEALER  | GET, UPDATE, DELETE, SUBSCRIBE, UNSUBSCRIBE |
+| Live market data    | XPUB     | SUB     | Distribute BookTicker updates               |
 
-Responses are correlated by request `id` and routed by the client DEALER identity.
+Each client has independent subscriptions. The server manages subscription lifecycles and maintains the upstream Backpack WebSocket connection for active instruments.
 
-### Data plane: XPUB–SUB
+## Prerequisites
 
-Live BookTicker updates use server **XPUB** and client **SUB**.
+- Docker Engine
+- Docker Compose V2 plugin
+- Internet connectivity for Backpack Exchange REST API and WebSocket access
 
-Clients do **not** use XSUB. ROUTER–DEALER is **not** replaced by XPUB–XSUB.
+Verify your Docker installation:
 
-### Client-specific topics
-
-Each live subscription uses a client-specific topic so XPUB unsubscribe events identify exactly one logical subscriber:
-
-```text
-csub.v1.<hex(runtime_identity)>.<generation>.<hex(instrument)>
+```bash
+docker --version
+docker compose version
 ```
 
-Helpers:
+## Docker Deployment
 
-- `BookUpdate::client_topic(runtime_identity, instrument, generation)`
-- `BookUpdate::parse_client_topic(topic)`
+Docker Compose builds and runs the server and client as separate containers.
 
-The BookUpdate JSON payload is unchanged and contains no client routing metadata.
+Run the following commands from the project root.
 
-### Runtime identity and generation
+### 1. Build Docker Images
 
-Each client process derives a unique **runtime identity** from its configured logical identity plus a process-instance token. That runtime identity is used for:
+```bash
+sudo docker compose build
+```
 
-- DEALER routing identity
-- client-specific SUB topics
-- server subscription records
+This builds two images:
 
-The configured logical identity remains used for logging and local book filenames (`{logical_identity}_{instrument}.book`).
+- `backpack-exchange-server:local`
+- `backpack-exchange-client:local`
 
-A **subscription generation** increments when the client SUB connection reconnects. Stale XPUB unsubscribe events from an older generation cannot remove a newer subscription.
+### 2. Start the Application
 
-### Subscription lifecycle
+```bash
+sudo docker compose up -d
+```
 
-1. **Graceful cleanup** — on orderly shutdown the client sends `UNSUBSCRIBE` for every active instrument (including the current generation), drops local SUB filters, and waits briefly for server confirmation.
-2. **Unexpected disconnect** — when a subscriber disappears, XPUB emits an unsubscribe event for that client-specific topic. The server removes only that client/instrument/generation record.
-3. **Final subscriber** — when the last subscriber for an instrument disappears, the server sends one upstream Backpack WebSocket unsubscribe and discards the cached server-side book.
-4. **First subscriber** — the upstream Backpack BookTicker stream starts only when the first actual client subscription for an instrument is registered.
+The client starts after the server passes its health check.
 
-### ZMTP transport-level heartbeats
+### 3. Check Container Status
 
-Silent network failures are detected with ZeroMQ ZMTP heartbeats on:
+```bash
+sudo docker compose ps
+```
 
-- server XPUB
-- client SUB
+### 4. View Application Logs
 
-Configured as:
+View logs from both containers:
 
-- `ZMQ_HEARTBEAT_IVL` = 10 seconds
-- `ZMQ_HEARTBEAT_TIMEOUT` = 30 seconds
+```bash
+sudo docker compose logs -f
+```
 
-These are **internal transport control frames**, not application messages. There is no application-level HEARTBEAT query and no client inactivity lease.
+View an individual service:
 
-### Backpack WebSocket vs client disconnect
+```bash
+sudo docker compose logs -f server
+sudo docker compose logs -f client
+```
 
-Client-to-server XPUB/SUB disconnection is independent of the server’s upstream Backpack WebSocket connection.
+### 5. Stop the Application
 
-If Backpack WebSocket disconnects, the existing WebSocket worker reconnects with backoff and restores active instrument streams from the server subscription registry. Valid client subscriptions are not removed merely because Backpack disconnected.
+Stop the containers:
+
+```bash
+sudo docker compose stop
+```
+
+The application performs graceful shutdown and attempts to clean up active client subscriptions.
+
+To stop and remove the containers and Compose network:
+
+```bash
+sudo docker compose down
+```
+
+The persistent application data in the host's `runtime` directory is retained.
 
 ## Configuration
 
-### Server (`server_config.json`)
+The Docker deployment uses these files:
 
-- `router_bind_endpoint` — ROUTER bind address
-- `pub_bind_endpoint` — XPUB bind address (clients still connect with SUB)
-- REST / filter / logging / exchange endpoints as before
+| File                        | Description                                                   |
+|-----------------------------|---------------------------------------------------------------|
+| `server_config.docker.json` | Server endpoints, polling intervals, filter path, and logging settings |
+| `client_config.docker.json` | Client connection endpoints, identity, query settings, and logging |
+| `query.docker.json`         | Requests sent by the client                                    |
+| `filter.json`               | Market filtering rules                                         |
 
-### Client (`client_config.json`)
+The configuration files are mounted into their respective containers as read-only files.
 
-- `dealer_connect_endpoint` / `sub_connect_endpoint`
-- `identity` — logical identity for logs and book filenames
-- query / answers paths and intervals
+### Communication Ports
 
-## Running
+| Port   | Purpose                                         |
+|----------------------------------------------------------|
+| `5555` | ROUTER–DEALER request and control communication |
+| `5556` | XPUB–SUB market-data communication              |
+
+Both ports are exposed on the host's loopback interface by default.
+
+The host ports can be customized through:
+
+- `BACKPACK_ROUTER_PORT`
+- `BACKPACK_PUB_PORT`
+
+The default host ports are `5555` and `5556`, respectively.
+
+## Persistent Application Data
+
+Application output is stored on the host under `runtime/`.
+
+```text
+runtime/
+├── server/
+│   └── logs/
+│       └── server.log
+└── client/
+    ├── logs/
+    │   └── client.log
+    ├── answers.json
+    └── backpack-client-1_SOL_USDC.book
+```
+
+| Output                         | Description                                           |
+|--------------------------------|-------------------------------------------------------|
+| `server.log`                   | Server application logs                               |
+| `client.log`                   | Client application logs                               |
+| `answers.json`                 | Responses to client requests                          |
+| `<identity>_<instrument>.book` | Received BookTicker updates for subscribed instruments|
+
+These files persist across container restarts through Docker bind mounts.
+
+The `runtime/` directory is excluded from Git because it contains generated application data.
+
+## Running Without Docker
+
+The server and client can also be started independently:
 
 ```bash
 cargo run -p backpack-server -- server_config.json
+```
+
+```bash
 cargo run -p backpack-client -- client_config.json
 ```
 
-## Tests
+Use configuration files with endpoints appropriate for the environment in which the processes are running.
+
+## Development Verification
+
+Run the following commands from the project root:
 
 ```bash
-cargo fmt --all
+cargo fmt --all -- --check
 cargo check --workspace
 cargo test --workspace
 ```
